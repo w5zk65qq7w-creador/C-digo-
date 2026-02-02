@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Para mi luz</title>
+    <style>
+        body { margin: 0; background-color: #000; overflow: hidden; font-family: 'Arial', sans-serif; }
+        canvas { display: block; }
+        #ui { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10; text-align: center; }
+        button {
+            padding: 15px 40px; font-size: 18px; background: none; color: #d8b4fe;
+            border: 2px solid #d8b4fe; border-radius: 50px; cursor: pointer;
+            text-transform: uppercase; letter-spacing: 2px; transition: 0.4s;
+            box-shadow: 0 0 15px rgba(216, 180, 254, 0.4);
+        }
+        button:hover { background: #d8b4fe; color: #000; box-shadow: 0 0 30px #d8b4fe; }
+    </style>
+</head>
+<body>
+    <div id="ui"><button onclick="start()">presiona aquí mi vida</button></div>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let currentPhrase = 0;
+        let mode = "text"; // text, hearts, jupiter
+        let heartBeat = 1;
+
+        const phrases = [
+            "Buenos días mi vida",
+            "espero que hoy te vaya super bien",
+            "te amo demasiado",
+            "recuerda que eres una tesa",
+            "y siempre te escogería",
+            "en esta y en mil vidas",
+            "porque eres la luz de mis días"
+        ];
+
+        function init() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', init);
+        init();
+
+        class Particle {
+            constructor(x, y) {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.destX = x;
+                this.destY = y;
+                this.vx = 0;
+                this.vy = 0;
+                this.acc = 0.08;
+                this.friction = 0.88;
+                this.color = '#e9d5ff';
+            }
+            update() {
+                let dx = this.destX - this.x;
+                let dy = this.destY - this.y;
+                
+                // Efecto palpitar si estamos en modo corazones
+                if(mode === "hearts") {
+                    dx *= heartBeat;
+                    dy *= heartBeat;
+                }
+
+                this.vx += dx * this.acc;
+                this.vy += dy * this.acc;
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = mode === "jupiter" ? 2 : 10;
+                ctx.shadowColor = this.color === '#e9d5ff' ? '#a855f7' : this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 1.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        function getPoints(text) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let fontSize = Math.min(canvas.width / (text.length * 0.5), 60);
+            ctx.font = `bold ${fontSize}px Arial`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "white";
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            const points = [];
+            for (let y = 0; y < canvas.height; y += 4) { // Paso 4 para fluidez
+                for (let x = 0; x < canvas.width; x += 4) {
+                    if (data[(y * canvas.width + x) * 4 + 3] > 128) {
+                        points.push({x, y});
+                    }
+                }
+            }
+            return points;
+        }
+
+        function createHearts() {
+            const points = [];
+            const centers = [
+                {x: 0.5, y: 0.5, s: 15}, {x: 0.15, y: 0.2, s: 6}, 
+                {x: 0.85, y: 0.2, s: 6}, {x: 0.15, y: 0.8, s: 6}, {x: 0.85, y: 0.8, s: 6}
+            ];
+            centers.forEach(c => {
+                for (let t = 0; t < Math.PI * 2; t += 0.1) {
+                    let hx = 16 * Math.pow(Math.sin(t), 3);
+                    let hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                    points.push({ 
+                        x: (canvas.width * c.x) + hx * c.s, 
+                        y: (canvas.height * c.y) + hy * c.s,
+                        color: '#d8b4fe'
+                    });
+                }
+            });
+            return points;
+        }
+
+        function createJupiter() {
+            const points = [];
+            const radius = Math.min(canvas.width, canvas.height) * 0.35;
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+
+            for (let i = 0; i < 2000; i++) {
+                let angle = Math.random() * Math.PI * 2;
+                let r = Math.sqrt(Math.random()) * radius;
+                let x = centerX + r * Math.cos(angle);
+                let y = centerY + r * Math.sin(angle);
+                
+                // Colores de las franjas de Júpiter
+                let distY = (y - centerY) / radius;
+                let color;
+                if (Math.abs(distY) < 0.1) color = "#d39c7e"; // Franja central
+                else if (Math.abs(distY) < 0.3) color = "#e3d4c4";
+                else if (Math.abs(distY) < 0.5) color = "#ad7e5f";
+                else color = "#d39c7e";
+
+                points.push({x, y, color});
+            }
+            return points;
+        }
+
+        function nextPhrase() {
+            if (currentPhrase < phrases.length) {
+                mode = "text";
+                const pts = getPoints(phrases[currentPhrase]);
+                while (particles.length < pts.length) particles.push(new Particle());
+                particles.forEach((p, i) => {
+                    const target = pts[i % pts.length];
+                    p.destX = target.x;
+                    p.destY = target.y;
+                    p.color = '#e9d5ff';
+                });
+                currentPhrase++;
+                setTimeout(nextPhrase, 4000);
+            } else if (mode === "text") {
+                mode = "hearts";
+                const heartPts = createHearts();
+                particles.forEach((p, i) => {
+                    const h = heartPts[i % heartPts.length];
+                    p.destX = h.x; p.destY = h.y;
+                    p.color = h.color;
+                });
+                setTimeout(() => { mode = "jupiter"; nextPhrase(); }, 6000);
+            } else {
+                const jupPts = createJupiter();
+                particles.forEach((p, i) => {
+                    const j = jupPts[i % jupPts.length];
+                    p.destX = j.x; p.destY = j.y;
